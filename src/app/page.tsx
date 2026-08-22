@@ -117,7 +117,7 @@ export default function HomePage() {
       <div className="animate-in relative z-10">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-[var(--brand-glow)] text-[var(--brand)] border border-[var(--brand)]/20 mb-3">
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Automated Campus Cross-Matching</span>
+          <span>AI-Powered Campus Matching</span>
         </div>
 
         <h1

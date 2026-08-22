@@ -8,9 +8,9 @@ interface ConfidenceArcProps {
 }
 
 /**
- * Radial arc gauge — product's signature visual element.
+ * Radial arc gauge — BackToYou AI signature visual element.
  * Gradient: --lost (low) → --brand (mid) → --found (high)
- * Score in JetBrains Mono at centre.
+ * Displays the AI Match Score in JetBrains Mono at centre.
  * Supports light & dark mode dynamically.
  */
 export function ConfidenceArc({ score, size = "md" }: ConfidenceArcProps) {
@@ -52,13 +52,27 @@ export function ConfidenceArc({ score, size = "md" }: ConfidenceArcProps) {
   const trackPath = describeArc(startAngle, startAngle + arcAngle);
   const gradientId = `arc-grad-${size}-${Math.round(clampedScore)}`;
 
-  let label = "Low match";
+  let label = "Low Match";
   let labelColor = "var(--lost)";
-  if (clampedScore >= 70) { label = "Strong match"; labelColor = "var(--found)"; }
-  else if (clampedScore >= 40) { label = "Moderate match"; labelColor = "var(--brand)"; }
+  if (clampedScore >= 70) { label = "Strong Match"; labelColor = "var(--found)"; }
+  else if (clampedScore >= 40) { label = "Moderate Match"; labelColor = "var(--brand)"; }
 
   return (
-    <div className="confidence-arc-wrap" aria-label={`Match confidence: ${clampedScore}%`}>
+    <div className="confidence-arc-wrap" aria-label={`AI Match Score: ${clampedScore}%`}>
+      <span
+        style={{
+          fontFamily: "'Space Grotesk', sans-serif",
+          fontSize: "11px",
+          fontWeight: 700,
+          color: "var(--muted)",
+          textTransform: "uppercase",
+          letterSpacing: "0.06em",
+          lineHeight: 1,
+        }}
+      >
+        AI Match Score
+      </span>
+
       <svg
         width={wh}
         height={wh}

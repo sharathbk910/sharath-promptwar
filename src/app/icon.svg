@@ -1,0 +1,12 @@
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="backtoyou-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5B4FE8" />
+      <stop offset="50%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#1FA98A" />
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="8" fill="url(#backtoyou-grad)" />
+  <path d="M16 6L18.2 11.8L24 14L18.2 16.2L16 22L13.8 16.2L8 14L13.8 11.8L16 6Z" fill="white" />
+  <circle cx="23" cy="23" r="2.5" fill="white" fill-opacity="0.9" />
+</svg>

@@ -3,9 +3,9 @@ import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 
 export const metadata: Metadata = {
-  title: "Smart Campus Lost & Found",
+  title: "BackToYou AI | Campus Lost & Found",
   description:
-    "Report lost items or items you found around campus. Our system instantly checks for matches so you can get your belongings back.",
+    "BackToYou AI — Because your stuff should find its way back to you. Instant AI-powered matching connecting lost belongings with their rightful owners across campus.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -46,33 +46,63 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
         <main style={{ flex: 1 }}>{children}</main>
 
+        {/* ── Minimalist Brand Footer ──────────────────────────── */}
         <footer
           style={{
             borderTop: "1px solid var(--border)",
             background: "var(--surface)",
-            padding: "24px 0",
+            padding: "32px 0 28px",
             transition: "background-color 0.25s ease, border-color 0.25s ease",
           }}
         >
           <div
-            className="mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3"
+            className="mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left"
             style={{ maxWidth: 1200 }}
           >
-            <div
-              style={{
-                fontFamily: "'Space Grotesk', sans-serif",
-                fontWeight: 600,
-                fontSize: 13,
-                color: "var(--ink)",
-              }}
-            >
-              Smart Campus Lost &amp; Found
+            <div>
+              <div className="flex items-center justify-center md:justify-start gap-2">
+                <span
+                  style={{
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    fontWeight: 700,
+                    fontSize: 16,
+                    color: "var(--ink)",
+                  }}
+                >
+                  BackToYou
+                </span>
+                <span
+                  style={{
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: 10,
+                    fontWeight: 700,
+                    padding: "2px 5px",
+                    borderRadius: 4,
+                    background: "linear-gradient(90deg, var(--brand), var(--found))",
+                    color: "#FFFFFF",
+                  }}
+                >
+                  AI
+                </span>
+              </div>
+              <p
+                style={{ fontSize: 12, color: "var(--muted)", fontWeight: 400, marginTop: 4, margin: "4px 0 0" }}
+              >
+                Because your stuff should find its way back to you.
+              </p>
             </div>
-            <p
-              style={{ fontSize: 12, color: "var(--muted)", fontWeight: 400 }}
-            >
-              Helping students and campus staff recover lost belongings quickly.
-            </p>
+
+            <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-semibold" style={{ color: "var(--muted)" }}>
+              <a
+                href="#top"
+                className="hover:text-[var(--brand)] transition-colors"
+                style={{ textDecoration: "none", color: "inherit" }}
+              >
+                ↑ Back to top
+              </a>
+              <span>·</span>
+              <span>Campus Recovery Portal</span>
+            </div>
           </div>
         </footer>
       </body>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
-import { Search, Plus, Menu, X, Bell, CheckCircle2, MessageSquare } from "lucide-react";
+import { Search, Plus, Menu, X, Bell, CheckCircle2, MessageSquare, Sparkles } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 interface NotificationItem {
@@ -73,59 +73,80 @@ export function Navbar() {
           className="mx-auto px-4 sm:px-6 lg:px-8"
           style={{ maxWidth: 1200 }}
         >
-          <div className="flex items-center justify-between" style={{ height: 64 }}>
-            {/* Brand Logo */}
+          <div className="flex items-center justify-between" style={{ height: 68 }}>
+            {/* BackToYou AI Wordmark & Brand Icon */}
             <Link
               href="/"
               className="flex items-center gap-3 group"
               style={{ textDecoration: "none" }}
             >
+              {/* Icon Mark */}
               <div
                 style={{
-                  width: 36,
-                  height: 36,
+                  width: 38,
+                  height: 38,
                   borderRadius: 10,
-                  background: "linear-gradient(135deg, var(--brand) 0%, #4338CA 100%)",
+                  background: "linear-gradient(135deg, var(--brand) 0%, #3B82F6 50%, var(--found) 100%)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  boxShadow: "0 3px 10px var(--brand-glow)",
+                  boxShadow: "0 3px 12px var(--brand-glow)",
                   flexShrink: 0,
                   transition: "transform 180ms ease",
                 }}
                 className="group-hover:scale-105"
               >
-                <Search style={{ width: 18, height: 18, color: "#fff" }} />
+                <Sparkles style={{ width: 19, height: 19, color: "#fff" }} />
               </div>
 
               <div>
-                <div
-                  style={{
-                    fontFamily: "'Space Grotesk', sans-serif",
-                    fontWeight: 700,
-                    fontSize: 16,
-                    color: "var(--ink)",
-                    letterSpacing: "-0.02em",
-                    lineHeight: 1.2,
-                  }}
-                >
-                  Campus L&amp;F
+                {/* Wordmark */}
+                <div className="flex items-center gap-2">
+                  <span
+                    style={{
+                      fontFamily: "'Space Grotesk', sans-serif",
+                      fontWeight: 700,
+                      fontSize: 19,
+                      color: "var(--ink)",
+                      letterSpacing: "-0.03em",
+                      lineHeight: 1,
+                    }}
+                  >
+                    BackToYou
+                  </span>
+                  <span
+                    style={{
+                      fontFamily: "'JetBrains Mono', monospace",
+                      fontSize: 11,
+                      fontWeight: 700,
+                      padding: "2px 6px",
+                      borderRadius: 6,
+                      background: "linear-gradient(90deg, var(--brand), var(--found))",
+                      color: "#FFFFFF",
+                      letterSpacing: "0.05em",
+                      lineHeight: 1,
+                    }}
+                  >
+                    AI
+                  </span>
                 </div>
+                {/* Tagline */}
                 <div
                   style={{
                     fontSize: 11,
                     color: "var(--muted)",
                     fontWeight: 500,
                     lineHeight: 1,
-                    marginTop: 2,
+                    marginTop: 3,
                   }}
+                  className="hidden sm:block"
                 >
-                  Smart Item Matching
+                  Because your stuff should find its way back to you.
                 </div>
               </div>
             </Link>
 
-            {/* Desktop nav */}
+            {/* Desktop Navigation Links */}
             <nav className="hidden md:flex items-center gap-1.5">
               <Link
                 href="/"
@@ -173,7 +194,7 @@ export function Navbar() {
 
             {/* Desktop Actions: Theme Toggle + Notification Bell + Submit CTA */}
             <div className="flex items-center gap-2.5">
-              {/* Theme Toggle Button (Light/Dark Mode) */}
+              {/* Theme Toggle Button (Light / Dark) */}
               <ThemeToggle />
 
               {/* Notification Bell Dropdown */}
@@ -183,7 +204,7 @@ export function Navbar() {
                   onClick={() => setNotifOpen(!notifOpen)}
                   className="btn btn-secondary btn-sm relative"
                   style={{ width: 36, height: 36, padding: 0, borderRadius: 9 }}
-                  aria-label="Item Found Notifications"
+                  aria-label="Item Found Alerts"
                   title="View Item Found Alerts"
                 >
                   <Bell style={{ width: 16, height: 16, color: "var(--ink)" }} />
@@ -220,23 +241,27 @@ export function Navbar() {
                       position: "absolute",
                       right: 0,
                       top: "calc(100% + 8px)",
-                      width: 320,
-                      maxWidth: "90vw",
+                      width: 340,
+                      maxWidth: "92vw",
                       zIndex: 100,
                       padding: "16px",
                       boxShadow: "var(--shadow-hover)",
                     }}
                   >
-                    <div className="flex items-center justify-between pb-2 mb-3" style={{ borderBottom: "1px solid var(--border)" }}>
+                    <div className="flex items-center justify-between pb-2.5 mb-3" style={{ borderBottom: "1px solid var(--border)" }}>
                       <div className="flex items-center gap-1.5">
-                        <MessageSquare style={{ width: 14, height: 14, color: "var(--brand)" }} />
-                        <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: 13 }}>
-                          Item Found Messages
+                        <MessageSquare style={{ width: 15, height: 15, color: "var(--brand)" }} />
+                        <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: 13, color: "var(--ink)" }}>
+                          Item Recovery Alerts
                         </span>
                       </div>
-                      <span className="badge badge-brand" style={{ fontSize: 10 }}>
-                        {notifications.length} {notifications.length === 1 ? "Alert" : "Alerts"}
-                      </span>
+                      {notifications.length > 0 ? (
+                        <span className="badge badge-brand" style={{ fontSize: 10 }}>
+                          {notifications.length} {notifications.length === 1 ? "New Match" : "New Matches"}
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: 11, color: "var(--muted)" }}>0 alerts</span>
+                      )}
                     </div>
 
                     {notifications.length > 0 ? (
@@ -246,7 +271,7 @@ export function Navbar() {
                             key={n.id}
                             href={`/report/${n.lostReportId}`}
                             onClick={() => setNotifOpen(false)}
-                            className="p-2.5 rounded-lg block transition-colors hover:bg-[var(--surface-hover)]"
+                            className="p-3 rounded-lg block transition-all hover:bg-[var(--surface-hover)]"
                             style={{
                               border: "1px solid var(--border)",
                               background: "var(--surface)",
@@ -264,15 +289,20 @@ export function Navbar() {
                         ))}
                       </div>
                     ) : (
-                      <div className="py-6 text-center text-xs" style={{ color: "var(--muted)" }}>
-                        No new item-found alerts right now.
+                      <div className="py-6 text-center space-y-1">
+                        <div className="text-xs font-semibold" style={{ color: "var(--ink)" }}>
+                          All caught up!
+                        </div>
+                        <div className="text-xs" style={{ color: "var(--muted)", maxWidth: 240, margin: "0 auto", lineHeight: "16px" }}>
+                          When an item you lost or found is matched and verified, you'll receive a real-time recovery alert here.
+                        </div>
                       </div>
                     )}
                   </div>
                 )}
               </div>
 
-              {/* Submit CTA */}
+              {/* Submit Report CTA */}
               <Link
                 href="/report/new"
                 className="hidden md:inline-flex btn btn-primary btn-sm"
@@ -313,7 +343,7 @@ export function Navbar() {
 
           <div
             style={{
-              width: 290,
+              width: 300,
               background: "var(--surface)",
               borderLeft: "1px solid var(--border)",
               display: "flex",
@@ -325,16 +355,31 @@ export function Navbar() {
             }}
           >
             <div className="flex items-center justify-between mb-4">
-              <span
-                style={{
-                  fontFamily: "'Space Grotesk', sans-serif",
-                  fontWeight: 700,
-                  fontSize: 16,
-                  color: "var(--ink)",
-                }}
-              >
-                Menu
-              </span>
+              <div className="flex items-center gap-2">
+                <span
+                  style={{
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    fontWeight: 700,
+                    fontSize: 16,
+                    color: "var(--ink)",
+                  }}
+                >
+                  BackToYou
+                </span>
+                <span
+                  style={{
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: 10,
+                    fontWeight: 700,
+                    padding: "2px 5px",
+                    borderRadius: 4,
+                    background: "linear-gradient(90deg, var(--brand), var(--found))",
+                    color: "#FFFFFF",
+                  }}
+                >
+                  AI
+                </span>
+              </div>
               <button
                 onClick={() => setMobileOpen(false)}
                 className="btn btn-ghost btn-sm"

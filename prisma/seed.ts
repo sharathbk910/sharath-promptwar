@@ -4,7 +4,7 @@ import { scoreMatch } from "../src/lib/matching";
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log("🌱 Seeding Smart Campus Lost & Found database...");
+  console.log("🌱 Seeding BackToYou AI database...");
 
   // Clean existing records to ensure fresh state
   await prisma.match.deleteMany({});
