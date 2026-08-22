@@ -119,21 +119,8 @@ export async function POST(request: NextRequest) {
       if (file && file.size > 0 && typeof file.arrayBuffer === "function") {
         const bytes = await file.arrayBuffer();
         const buffer = Buffer.from(bytes);
-
-        const uploadsDir = path.join(process.cwd(), "public", "uploads");
-        if (!existsSync(uploadsDir)) {
-          await fs.mkdir(uploadsDir, { recursive: true });
-        }
-
-        const ext = path.extname(file.name) || ".jpg";
-        const safeName = file.name
-          .replace(/[^a-zA-Z0-9_-]/g, "_")
-          .substring(0, 30);
-        const fileName = `${Date.now()}-${safeName}${ext}`;
-        const filePath = path.join(uploadsDir, fileName);
-
-        await fs.writeFile(filePath, buffer);
-        photoUrl = `/uploads/${fileName}`;
+        const mimeType = file.type || "image/jpeg";
+        photoUrl = `data:${mimeType};base64,${buffer.toString("base64")}`;
       }
     } else {
       // JSON body support

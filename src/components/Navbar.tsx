@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
-import { Search, Plus, Menu, X, Bell, CheckCircle2, MessageSquare, Sparkles } from "lucide-react";
+import { Search, Plus, Menu, X, Bell, CheckCircle2, MessageSquare, Sparkles, LogOut, User } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useSession, signOut } from "next-auth/react";
 
 interface NotificationItem {
   id: string;
@@ -24,7 +25,10 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+  const { data: session } = useSession();
 
   // Fetch real notifications from confirmed matches
   useEffect(() => {
@@ -45,11 +49,14 @@ export function Navbar() {
     return () => clearInterval(interval);
   }, []);
 
-  // Close dropdown on outside click
+  // Close dropdowns on outside click
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
         setNotifOpen(false);
+      }
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -312,6 +319,149 @@ export function Navbar() {
                 Submit Report
               </Link>
 
+              {/* User Avatar + Sign Out Dropdown */}
+              {session?.user && (
+                <div className="relative" ref={userMenuRef}>
+                  <button
+                    id="btn-user-menu"
+                    type="button"
+                    onClick={() => setUserMenuOpen(!userMenuOpen)}
+                    aria-label="User menu"
+                    style={{
+                      padding: 0,
+                      border: "2px solid var(--border)",
+                      borderRadius: "50%",
+                      cursor: "pointer",
+                      background: "none",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: 34,
+                      height: 34,
+                      overflow: "hidden",
+                      transition: "border-color 0.18s ease",
+                    }}
+                    className="hover:border-[var(--brand)]"
+                  >
+                    {session.user.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={session.user.image}
+                        alt={session.user.name ?? "User avatar"}
+                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <User style={{ width: 16, height: 16, color: "var(--muted)" }} />
+                    )}
+                  </button>
+
+                  {/* User dropdown panel */}
+                  {userMenuOpen && (
+                    <div
+                      className="card animate-in"
+                      style={{
+                        position: "absolute",
+                        right: 0,
+                        top: "calc(100% + 8px)",
+                        width: 220,
+                        zIndex: 100,
+                        padding: "12px",
+                        boxShadow: "var(--shadow-hover)",
+                      }}
+                    >
+                      {/* User info */}
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 10,
+                          paddingBottom: 10,
+                          marginBottom: 8,
+                          borderBottom: "1px solid var(--border)",
+                        }}
+                      >
+                        {session.user.image ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={session.user.image}
+                            alt=""
+                            style={{ width: 32, height: 32, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }}
+                            referrerPolicy="no-referrer"
+                          />
+                        ) : (
+                          <div
+                            style={{
+                              width: 32,
+                              height: 32,
+                              borderRadius: "50%",
+                              background: "var(--brand)",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              flexShrink: 0,
+                            }}
+                          >
+                            <User style={{ width: 15, height: 15, color: "#fff" }} />
+                          </div>
+                        )}
+                        <div style={{ minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontSize: 13,
+                              fontWeight: 700,
+                              color: "var(--ink)",
+                              whiteSpace: "nowrap",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                            }}
+                          >
+                            {session.user.name ?? "User"}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: 11,
+                              color: "var(--muted)",
+                              whiteSpace: "nowrap",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                            }}
+                          >
+                            {session.user.email}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Sign out button */}
+                      <button
+                        id="btn-sign-out"
+                        type="button"
+                        onClick={() => signOut({ callbackUrl: "/login" })}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                          width: "100%",
+                          padding: "8px 10px",
+                          border: "none",
+                          borderRadius: 8,
+                          background: "none",
+                          color: "var(--lost)",
+                          fontSize: 13,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          transition: "background 0.15s ease",
+                        }}
+                        className="hover:bg-[var(--surface-hover)]"
+                      >
+                        <LogOut style={{ width: 14, height: 14 }} />
+                        Sign out
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Mobile hamburger */}
               <button
                 onClick={() => setMobileOpen(true)}
@@ -431,6 +581,36 @@ export function Navbar() {
                 Submit New Report
               </Link>
             </div>
+
+            {/* Mobile sign out */}
+            {session?.user && (
+              <div style={{ marginTop: 8, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 14px", marginBottom: 8 }}>
+                  {session.user.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={session.user.image}
+                      alt=""
+                      style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover" }}
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : null}
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink)" }}>{session.user.name}</div>
+                    <div style={{ fontSize: 11, color: "var(--muted)" }}>{session.user.email}</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setMobileOpen(false); signOut({ callbackUrl: "/login" }); }}
+                  className="nav-link"
+                  style={{ width: "100%", padding: "10px 14px", color: "var(--lost)", background: "none", border: "none", cursor: "pointer", textAlign: "left" }}
+                >
+                  <LogOut style={{ width: 16, height: 16 }} />
+                  Sign out
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
