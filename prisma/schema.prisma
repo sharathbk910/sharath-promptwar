@@ -1,0 +1,35 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Report {
+  id              String   @id @default(cuid())
+  type            String   // "lost" | "found"
+  title           String
+  description     String
+  category        String
+  location        String
+  eventTime       DateTime
+  photoUrl        String?
+  reporterName    String
+  reporterContact String
+  status          String   @default("open") // open | matched
+  createdAt       DateTime @default(now())
+}
+
+model Match {
+  id              String   @id @default(cuid())
+  lostReportId    String
+  foundReportId   String
+  confidenceScore Float
+  explanation     String
+  status          String   @default("suggested") // suggested | confirmed | rejected
+  createdAt       DateTime @default(now())
+
+  @@unique([lostReportId, foundReportId])
+}
