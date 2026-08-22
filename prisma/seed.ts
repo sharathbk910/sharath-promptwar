@@ -1,7 +1,18 @@
 import { PrismaClient } from "@prisma/client";
 import { scoreMatch } from "../src/lib/matching";
 
-const prisma = new PrismaClient();
+const defaultDatabaseUrl =
+  process.env.DATABASE_URL && process.env.DATABASE_URL.trim() !== ""
+    ? process.env.DATABASE_URL
+    : "file:./dev.db";
+
+const prisma = new PrismaClient({
+  datasources: {
+    db: {
+      url: defaultDatabaseUrl,
+    },
+  },
+});
 
 async function main() {
   console.log("🌱 Seeding BackToYou AI database...");
