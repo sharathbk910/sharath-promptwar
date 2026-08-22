@@ -1,82 +1,143 @@
-import React from "react";
-import { Sparkles, ShieldCheck, AlertCircle, HelpCircle } from "lucide-react";
+"use client";
 
-interface ConfidenceMeterProps {
-  score: number; // 0 - 100
-  showDetails?: boolean;
+import React from "react";
+
+interface ConfidenceArcProps {
+  score: number; // 0 – 100
   size?: "sm" | "md" | "lg";
+}
+
+/**
+ * Radial arc gauge — product's signature visual element.
+ * Gradient: --lost (low) → --brand (mid) → --found (high)
+ * Score in JetBrains Mono at centre.
+ * Supports light & dark mode dynamically.
+ */
+export function ConfidenceArc({ score, size = "md" }: ConfidenceArcProps) {
+  const clampedScore = Math.min(100, Math.max(0, score));
+
+  // Dimensions by size
+  const dims = {
+    sm: { wh: 68,  stroke: 5, textSize: "12px", labelSize: "8px"  },
+    md: { wh: 104, stroke: 7, textSize: "19px", labelSize: "10px" },
+    lg: { wh: 136, stroke: 9, textSize: "25px", labelSize: "11px" },
+  }[size];
+
+  const { wh, stroke, textSize, labelSize } = dims;
+  const r = (wh - stroke) / 2;
+  const cx = wh / 2;
+  const cy = wh / 2;
+
+  const arcAngle = 300; // degrees
+  const startAngle = 210; // degrees from 3 o'clock
+  const circumference = 2 * Math.PI * r;
+  const arcLength = (arcAngle / 360) * circumference;
+  const dashOffset = arcLength - (clampedScore / 100) * arcLength;
+
+  function polarToCartesian(angleDeg: number) {
+    const rad = ((angleDeg - 90) * Math.PI) / 180;
+    return {
+      x: cx + r * Math.cos(rad),
+      y: cy + r * Math.sin(rad),
+    };
+  }
+
+  function describeArc(startDeg: number, endDeg: number) {
+    const s = polarToCartesian(startDeg);
+    const e = polarToCartesian(endDeg);
+    const largeArc = endDeg - startDeg > 180 ? 1 : 0;
+    return `M ${s.x} ${s.y} A ${r} ${r} 0 ${largeArc} 1 ${e.x} ${e.y}`;
+  }
+
+  const trackPath = describeArc(startAngle, startAngle + arcAngle);
+  const gradientId = `arc-grad-${size}-${Math.round(clampedScore)}`;
+
+  let label = "Low match";
+  let labelColor = "var(--lost)";
+  if (clampedScore >= 70) { label = "Strong match"; labelColor = "var(--found)"; }
+  else if (clampedScore >= 40) { label = "Moderate match"; labelColor = "var(--brand)"; }
+
+  return (
+    <div className="confidence-arc-wrap" aria-label={`Match confidence: ${clampedScore}%`}>
+      <svg
+        width={wh}
+        height={wh}
+        viewBox={`0 0 ${wh} ${wh}`}
+        role="img"
+        aria-hidden="true"
+        style={{ overflow: "visible" }}
+      >
+        <defs>
+          <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%"   stopColor="var(--lost)" />
+            <stop offset="50%"  stopColor="var(--brand)" />
+            <stop offset="100%" stopColor="var(--found)" />
+          </linearGradient>
+        </defs>
+
+        {/* Track (background) */}
+        <path
+          d={trackPath}
+          fill="none"
+          stroke="var(--border)"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          style={{ opacity: 0.8 }}
+        />
+
+        {/* Fill arc */}
+        <path
+          d={trackPath}
+          fill="none"
+          stroke={`url(#${gradientId})`}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={`${arcLength} ${circumference}`}
+          strokeDashoffset={dashOffset}
+          style={{
+            transition: "stroke-dashoffset 0.7s cubic-bezier(0.4, 0, 0.2, 1)",
+          }}
+        />
+
+        {/* Score text */}
+        <text
+          x={cx}
+          y={cy + 6}
+          textAnchor="middle"
+          fontFamily="'JetBrains Mono', monospace"
+          fontSize={textSize}
+          fontWeight="600"
+          fill="var(--ink)"
+        >
+          {Math.round(clampedScore)}%
+        </text>
+      </svg>
+
+      {/* Label below the arc */}
+      <span
+        style={{
+          fontFamily: "'Plus Jakarta Sans', sans-serif",
+          fontSize: labelSize,
+          fontWeight: 700,
+          color: labelColor,
+          letterSpacing: "0.04em",
+          textTransform: "uppercase" as const,
+          lineHeight: 1,
+        }}
+      >
+        {label}
+      </span>
+    </div>
+  );
 }
 
 export function ConfidenceMeter({
   score,
-  showDetails = true,
   size = "md",
-}: ConfidenceMeterProps) {
-  // Determine color scheme based on user requirements:
-  // red <40, yellow 40–70, green >70
-  let colorTheme = {
-    bar: "from-rose-600 to-red-500",
-    text: "text-red-400",
-    bg: "bg-red-500/10",
-    border: "border-red-500/30",
-    label: "Low Match Probability",
-    badgeBg: "bg-red-950/60",
-    badgeText: "text-red-300",
-    icon: AlertCircle,
-  };
-
-  if (score >= 70) {
-    colorTheme = {
-      bar: "from-emerald-500 to-teal-400",
-      text: "text-emerald-400",
-      bg: "bg-emerald-500/10",
-      border: "border-emerald-500/30",
-      label: "Strong Match",
-      badgeBg: "bg-emerald-950/60",
-      badgeText: "text-emerald-300",
-      icon: ShieldCheck,
-    };
-  } else if (score >= 40) {
-    colorTheme = {
-      bar: "from-amber-500 to-yellow-400",
-      text: "text-amber-400",
-      bg: "bg-amber-500/10",
-      border: "border-amber-500/30",
-      label: "Moderate Match",
-      badgeBg: "bg-amber-950/60",
-      badgeText: "text-amber-300",
-      icon: Sparkles,
-    };
-  }
-
-  const IconComponent = colorTheme.icon;
-
-  return (
-    <div className="w-full">
-      <div className="flex items-center justify-between mb-1.5">
-        <div className="flex items-center gap-1.5">
-          <IconComponent className={`w-4 h-4 ${colorTheme.text}`} />
-          <span className={`text-xs font-semibold ${colorTheme.text}`}>
-            {colorTheme.label}
-          </span>
-        </div>
-        <div className="flex items-baseline gap-1">
-          <span className={`font-bold font-mono ${colorTheme.text} ${size === 'lg' ? 'text-2xl' : 'text-lg'}`}>
-            {score.toFixed(0)}%
-          </span>
-          <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">
-            Score
-          </span>
-        </div>
-      </div>
-
-      {/* Progress Track */}
-      <div className="w-full h-2.5 bg-slate-800/90 rounded-full overflow-hidden p-0.5 border border-slate-700/50 shadow-inner">
-        <div
-          className={`h-full rounded-full bg-gradient-to-r ${colorTheme.bar} transition-all duration-500 ease-out`}
-          style={{ width: `${Math.min(100, Math.max(0, score))}%` }}
-        />
-      </div>
-    </div>
-  );
+}: {
+  score: number;
+  showDetails?: boolean;
+  size?: "sm" | "md" | "lg";
+}) {
+  return <ConfidenceArc score={score} size={size} />;
 }

@@ -2,23 +2,19 @@ import React from "react";
 import Link from "next/link";
 import {
   MapPin,
-  Calendar,
   Clock,
-  Tag,
-  CheckCircle2,
-  AlertCircle,
   Laptop,
   Briefcase,
   Key,
   Glasses,
   FileText,
   Package,
-  ArrowUpRight,
+  ArrowRight,
 } from "lucide-react";
 
 export interface ReportItem {
   id: string;
-  type: string; // "lost" | "found"
+  type: string;
   title: string;
   description: string;
   category: string;
@@ -27,7 +23,7 @@ export interface ReportItem {
   photoUrl?: string | null;
   reporterName?: string;
   reporterContact?: string;
-  status: string; // "open" | "matched"
+  status: string;
   createdAt?: string | Date;
 }
 
@@ -37,150 +33,195 @@ interface ReportCardProps {
 
 function getCategoryIcon(category: string) {
   const cat = category.toLowerCase();
-  if (cat.includes("electronic") || cat.includes("laptop") || cat.includes("phone")) {
-    return Laptop;
-  }
-  if (cat.includes("bag") || cat.includes("backpack")) {
-    return Briefcase;
-  }
-  if (cat.includes("key")) {
-    return Key;
-  }
-  if (cat.includes("access") || cat.includes("glass")) {
-    return Glasses;
-  }
-  if (cat.includes("doc") || cat.includes("card") || cat.includes("id")) {
-    return FileText;
-  }
+  if (cat.includes("electronic") || cat.includes("laptop") || cat.includes("phone")) return Laptop;
+  if (cat.includes("bag") || cat.includes("backpack")) return Briefcase;
+  if (cat.includes("key")) return Key;
+  if (cat.includes("access") || cat.includes("glass")) return Glasses;
+  if (cat.includes("doc") || cat.includes("card") || cat.includes("id")) return FileText;
   return Package;
 }
 
 export function formatRelativeTime(dateInput: string | Date): string {
   const date = new Date(dateInput);
   if (isNaN(date.getTime())) return "Recently";
-  
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
   const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
   const diffDays = Math.floor(diffHours / 24);
-
   if (diffHours < 1) {
     const mins = Math.max(1, Math.floor(diffMs / (1000 * 60)));
     return `${mins}m ago`;
   }
-  if (diffHours < 24) {
-    return `${diffHours}h ago`;
-  }
-  if (diffDays === 1) {
-    return "Yesterday";
-  }
-  if (diffDays < 14) {
-    return `${diffDays}d ago`;
-  }
+  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffDays === 1) return "Yesterday";
+  if (diffDays < 14) return `${diffDays}d ago`;
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 export function ReportCard({ report }: ReportCardProps) {
-  const isLost = report.type.toLowerCase() === "lost";
+  const isLost    = report.type.toLowerCase() === "lost";
   const isMatched = report.status.toLowerCase() === "matched";
   const CategoryIcon = getCategoryIcon(report.category);
+
+  // Soft tinted background for placeholder when no photo is uploaded
+  const placeholderBg = isLost ? "var(--lost-bg)" : "var(--found-bg)";
+  const typeColor     = isLost ? "var(--lost)" : "var(--found)";
 
   return (
     <Link
       href={`/report/${report.id}`}
-      className="group flex flex-col rounded-2xl glass-card overflow-hidden hover:border-slate-600 transition-all duration-300 relative"
+      className="card card-interactive group flex flex-col overflow-hidden animate-in transition-all duration-200 hover:-translate-y-1"
+      style={{ textDecoration: "none" }}
     >
-      {/* Top Media / Thumbnail Banner */}
-      <div className="relative w-full h-44 bg-slate-900 overflow-hidden flex items-center justify-center border-b border-slate-800/80">
+      {/* Top accent line */}
+      <div style={{ height: 3.5, background: typeColor, flexShrink: 0 }} />
+
+      {/* Thumbnail / Icon area */}
+      <div
+        className="relative w-full overflow-hidden flex items-center justify-center"
+        style={{
+          height: 108,
+          background: report.photoUrl ? "var(--surface-hover)" : placeholderBg,
+        }}
+      >
         {report.photoUrl ? (
           <img
             src={report.photoUrl}
             alt={report.title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-slate-850 to-slate-950 p-6 text-center">
-            <div
-              className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-2 shadow-lg transition-transform group-hover:scale-110 ${
-                isLost
-                  ? "bg-rose-500/10 text-rose-400 border border-rose-500/20"
-                  : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-              }`}
-            >
-              <CategoryIcon className="w-7 h-7" />
-            </div>
-            <span className="text-xs text-slate-500 font-medium">No photo uploaded</span>
+          <div
+            className="w-11 h-11 rounded-xl flex items-center justify-center transition-transform duration-200 group-hover:scale-110"
+            style={{
+              background: isLost ? "rgba(232,135,61,0.22)" : "rgba(31,169,138,0.22)",
+              color: typeColor,
+            }}
+          >
+            <CategoryIcon style={{ width: 22, height: 22 }} />
           </div>
         )}
 
-        {/* Badges Overlay */}
-        <div className="absolute top-3 left-3 flex flex-wrap gap-2">
-          {/* Lost vs Found Badge */}
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold shadow-md uppercase tracking-wider backdrop-blur-md ${
-              isLost
-                ? "bg-rose-500/90 text-white shadow-rose-500/20"
-                : "bg-emerald-500/90 text-white shadow-emerald-500/20"
-            }`}
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+        {/* Badges: Solid type pill + Neutral status pill with colored dot */}
+        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 pointer-events-none">
+          <span className={`badge ${isLost ? "badge-lost" : "badge-found"}`}>
             {isLost ? "LOST" : "FOUND"}
           </span>
 
-          {/* Status Badge */}
-          {isMatched ? (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-950/80 text-emerald-300 border border-emerald-500/30 backdrop-blur-md">
-              <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-              Resolved
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-950/70 text-amber-300 border border-amber-500/30 backdrop-blur-md">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-              Open
-            </span>
-          )}
+          <span className="badge badge-status">
+            <span
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: "50%",
+                background: isMatched ? "var(--found)" : "var(--muted)",
+                display: "inline-block",
+                marginRight: 2,
+              }}
+            />
+            {isMatched ? "Resolved" : "Open"}
+          </span>
         </div>
 
-        {/* Time Stamp Badge */}
-        <div className="absolute bottom-2.5 right-3 px-2 py-1 rounded-md text-[11px] font-medium bg-slate-950/80 text-slate-300 border border-slate-700/50 backdrop-blur-md flex items-center gap-1">
-          <Clock className="w-3 h-3 text-indigo-400" />
-          {formatRelativeTime(report.eventTime)}
+        {/* Timestamp */}
+        <div
+          className="absolute bottom-2 right-2.5 flex items-center gap-1 px-2 py-0.5 rounded"
+          style={{
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
+          }}
+        >
+          <Clock style={{ width: 10, height: 10, color: "var(--muted)" }} />
+          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, color: "var(--muted)", fontWeight: 500 }}>
+            {formatRelativeTime(report.eventTime)}
+          </span>
         </div>
       </div>
 
       {/* Card Body */}
-      <div className="p-5 flex-1 flex flex-col justify-between">
-        <div>
-          {/* Category Chip */}
-          <div className="flex items-center gap-1.5 text-xs text-indigo-400 font-semibold mb-2">
-            <CategoryIcon className="w-3.5 h-3.5" />
-            <span>{report.category}</span>
-          </div>
-
-          {/* Title */}
-          <h3 className="text-base font-bold text-slate-100 group-hover:text-indigo-300 transition-colors line-clamp-1 mb-1.5">
-            {report.title}
-          </h3>
-
-          {/* Description Snippet */}
-          <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed mb-4">
-            {report.description}
-          </p>
+      <div className="flex flex-col flex-1 p-4 gap-2">
+        {/* Category tag */}
+        <div className="flex items-center gap-1.5">
+          <CategoryIcon style={{ width: 13, height: 13, color: "var(--muted)", flexShrink: 0 }} />
+          <span className="section-label" style={{ fontSize: 11 }}>{report.category}</span>
         </div>
 
-        {/* Location & Action Footer */}
-        <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-1 text-slate-400 truncate">
-            <MapPin className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+        {/* Title */}
+        <h3
+          className="font-display line-clamp-1 transition-colors duration-150 group-hover:text-brand"
+          style={{
+            fontFamily: "'Space Grotesk', sans-serif",
+            fontWeight: 700,
+            fontSize: 16,
+            color: "var(--ink)",
+            letterSpacing: "-0.02em",
+            lineHeight: "22px",
+            margin: 0,
+          }}
+          title={report.title}
+        >
+          {report.title}
+        </h3>
+
+        {/* Description */}
+        <p
+          className="line-clamp-2"
+          style={{
+            fontSize: 13,
+            color: "var(--muted)",
+            lineHeight: "20px",
+            margin: 0,
+            flex: 1,
+          }}
+          title={report.description}
+        >
+          {report.description}
+        </p>
+
+        {/* Footer row */}
+        <div
+          className="flex items-center justify-between pt-3"
+          style={{ borderTop: "1px solid var(--border)", marginTop: 2 }}
+        >
+          <div
+            className="flex items-center gap-1.5 truncate"
+            style={{ fontSize: 12, color: "var(--muted)", maxWidth: "75%" }}
+          >
+            <MapPin style={{ width: 12, height: 12, flexShrink: 0, color: typeColor }} />
             <span className="truncate">{report.location}</span>
           </div>
 
-          <span className="shrink-0 flex items-center gap-1 font-semibold text-indigo-400 group-hover:text-indigo-300 group-hover:translate-x-0.5 transition-all">
+          <span
+            className="flex items-center gap-0.5 shrink-0 font-semibold group-hover:gap-1.5 transition-all duration-150"
+            style={{ fontSize: 12, color: "var(--brand)" }}
+          >
             Matches
-            <ArrowUpRight className="w-3.5 h-3.5" />
+            <ArrowRight style={{ width: 12, height: 12 }} />
           </span>
         </div>
       </div>
     </Link>
+  );
+}
+
+export function ReportCardSkeleton() {
+  return (
+    <div className="card overflow-hidden">
+      <div style={{ height: 3.5, background: "var(--border)" }} />
+      <div style={{ height: 108, background: "var(--surface-hover)" }}>
+        <div className="skeleton w-full h-full" />
+      </div>
+      <div className="p-4 flex flex-col gap-2.5">
+        <div className="skeleton" style={{ width: 70, height: 11 }} />
+        <div className="skeleton" style={{ width: "85%", height: 18 }} />
+        <div className="skeleton" style={{ width: "100%", height: 13 }} />
+        <div className="skeleton" style={{ width: "70%", height: 13 }} />
+        <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10, marginTop: 4, display: "flex", justifyContent: "space-between" }}>
+          <div className="skeleton" style={{ width: 110, height: 12 }} />
+          <div className="skeleton" style={{ width: 45, height: 12 }} />
+        </div>
+      </div>
+    </div>
   );
 }

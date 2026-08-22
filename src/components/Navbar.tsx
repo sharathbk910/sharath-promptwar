@@ -2,81 +2,393 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Search, PlusCircle, Sparkles, MapPin, Layers } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Search, Plus, Menu, X, Bell, CheckCircle2, MessageSquare } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
+
+interface NotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  lostReportId: string;
+  foundReportId: string;
+  lostItemTitle?: string;
+  ownerName?: string;
+  finderName?: string;
+  location?: string;
+  createdAt: string;
+}
 
 export function Navbar() {
   const pathname = usePathname();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const notifRef = useRef<HTMLDivElement>(null);
+
+  // Fetch real notifications from confirmed matches
+  useEffect(() => {
+    const fetchNotifications = async () => {
+      try {
+        const res = await fetch("/api/notifications");
+        const data = await res.json();
+        if (data.success && Array.isArray(data.notifications)) {
+          setNotifications(data.notifications);
+        }
+      } catch (err) {
+        console.error("Failed to load notifications:", err);
+      }
+    };
+
+    fetchNotifications();
+    const interval = setInterval(fetchNotifications, 15000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl transition-all">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          {/* Brand Logo & Title */}
-          <Link
-            href="/"
-            className="flex items-center gap-3 group transition-transform duration-200 hover:scale-[1.02]"
-          >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-primary-500 to-emerald-400 p-[2px] shadow-lg shadow-indigo-500/20">
-              <div className="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
-                <Sparkles className="w-5 h-5 text-indigo-400 group-hover:text-emerald-300 transition-colors" />
-              </div>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-indigo-300 bg-clip-text text-transparent">
-                  Smart Campus
-                </span>
-                <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-                  AI Match
-                </span>
-              </div>
-              <p className="text-xs text-slate-400 font-medium">Lost & Found Portal</p>
-            </div>
-          </Link>
-
-          {/* Navigation Links */}
-          <nav className="hidden md:flex items-center gap-1">
+    <>
+      <header
+        style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 50,
+          background: "var(--canvas)",
+          borderBottom: "1px solid var(--border)",
+          backdropFilter: "blur(16px)",
+          WebkitBackdropFilter: "blur(16px)",
+        }}
+      >
+        <div
+          className="mx-auto px-4 sm:px-6 lg:px-8"
+          style={{ maxWidth: 1200 }}
+        >
+          <div className="flex items-center justify-between" style={{ height: 64 }}>
+            {/* Brand Logo */}
             <Link
               href="/"
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
-                pathname === "/"
-                  ? "bg-slate-800/90 text-white shadow-inner"
-                  : "text-slate-300 hover:bg-slate-850 hover:text-white"
-              }`}
+              className="flex items-center gap-3 group"
+              style={{ textDecoration: "none" }}
             >
-              <Search className="w-4 h-4 text-indigo-400" />
-              Browse & Search
+              <div
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 10,
+                  background: "linear-gradient(135deg, var(--brand) 0%, #4338CA 100%)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  boxShadow: "0 3px 10px var(--brand-glow)",
+                  flexShrink: 0,
+                  transition: "transform 180ms ease",
+                }}
+                className="group-hover:scale-105"
+              >
+                <Search style={{ width: 18, height: 18, color: "#fff" }} />
+              </div>
+
+              <div>
+                <div
+                  style={{
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    fontWeight: 700,
+                    fontSize: 16,
+                    color: "var(--ink)",
+                    letterSpacing: "-0.02em",
+                    lineHeight: 1.2,
+                  }}
+                >
+                  Campus L&amp;F
+                </div>
+                <div
+                  style={{
+                    fontSize: 11,
+                    color: "var(--muted)",
+                    fontWeight: 500,
+                    lineHeight: 1,
+                    marginTop: 2,
+                  }}
+                >
+                  Smart Item Matching
+                </div>
+              </div>
+            </Link>
+
+            {/* Desktop nav */}
+            <nav className="hidden md:flex items-center gap-1.5">
+              <Link
+                href="/"
+                className={`nav-link ${pathname === "/" ? "active" : ""}`}
+                style={{ textDecoration: "none" }}
+              >
+                <Search style={{ width: 15, height: 15 }} />
+                Browse
+              </Link>
+
+              <Link
+                href="/report/new?type=lost"
+                className="nav-link"
+                style={{ textDecoration: "none" }}
+              >
+                <span
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: "50%",
+                    background: "var(--lost)",
+                    flexShrink: 0,
+                  }}
+                />
+                Report Lost
+              </Link>
+
+              <Link
+                href="/report/new?type=found"
+                className="nav-link"
+                style={{ textDecoration: "none" }}
+              >
+                <span
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: "50%",
+                    background: "var(--found)",
+                    flexShrink: 0,
+                  }}
+                />
+                Report Found
+              </Link>
+            </nav>
+
+            {/* Desktop Actions: Theme Toggle + Notification Bell + Submit CTA */}
+            <div className="flex items-center gap-2.5">
+              {/* Theme Toggle Button (Light/Dark Mode) */}
+              <ThemeToggle />
+
+              {/* Notification Bell Dropdown */}
+              <div className="relative" ref={notifRef}>
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen(!notifOpen)}
+                  className="btn btn-secondary btn-sm relative"
+                  style={{ width: 36, height: 36, padding: 0, borderRadius: 9 }}
+                  aria-label="Item Found Notifications"
+                  title="View Item Found Alerts"
+                >
+                  <Bell style={{ width: 16, height: 16, color: "var(--ink)" }} />
+                  {notifications.length > 0 && (
+                    <span
+                      style={{
+                        position: "absolute",
+                        top: -3,
+                        right: -3,
+                        background: "var(--found)",
+                        color: "#fff",
+                        fontSize: 10,
+                        fontWeight: 700,
+                        borderRadius: "50%",
+                        width: 17,
+                        height: 17,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        border: "2px solid var(--surface)",
+                        boxShadow: "0 1px 4px rgba(0,0,0,0.2)",
+                      }}
+                    >
+                      {notifications.length}
+                    </span>
+                  )}
+                </button>
+
+                {/* Notifications Dropdown Panel */}
+                {notifOpen && (
+                  <div
+                    className="card animate-in"
+                    style={{
+                      position: "absolute",
+                      right: 0,
+                      top: "calc(100% + 8px)",
+                      width: 320,
+                      maxWidth: "90vw",
+                      zIndex: 100,
+                      padding: "16px",
+                      boxShadow: "var(--shadow-hover)",
+                    }}
+                  >
+                    <div className="flex items-center justify-between pb-2 mb-3" style={{ borderBottom: "1px solid var(--border)" }}>
+                      <div className="flex items-center gap-1.5">
+                        <MessageSquare style={{ width: 14, height: 14, color: "var(--brand)" }} />
+                        <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: 13 }}>
+                          Item Found Messages
+                        </span>
+                      </div>
+                      <span className="badge badge-brand" style={{ fontSize: 10 }}>
+                        {notifications.length} {notifications.length === 1 ? "Alert" : "Alerts"}
+                      </span>
+                    </div>
+
+                    {notifications.length > 0 ? (
+                      <div className="flex flex-col gap-2.5 max-h-72 overflow-y-auto pr-1">
+                        {notifications.map((n) => (
+                          <Link
+                            key={n.id}
+                            href={`/report/${n.lostReportId}`}
+                            onClick={() => setNotifOpen(false)}
+                            className="p-2.5 rounded-lg block transition-colors hover:bg-[var(--surface-hover)]"
+                            style={{
+                              border: "1px solid var(--border)",
+                              background: "var(--surface)",
+                              textDecoration: "none",
+                            }}
+                          >
+                            <div className="flex items-center gap-1.5 mb-1 text-xs font-bold" style={{ color: "var(--found)" }}>
+                              <CheckCircle2 style={{ width: 13, height: 13 }} />
+                              <span>{n.title}</span>
+                            </div>
+                            <p style={{ fontSize: 12, color: "var(--muted)", margin: 0, lineHeight: "16px" }}>
+                              {n.message}
+                            </p>
+                          </Link>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="py-6 text-center text-xs" style={{ color: "var(--muted)" }}>
+                        No new item-found alerts right now.
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Submit CTA */}
+              <Link
+                href="/report/new"
+                className="hidden md:inline-flex btn btn-primary btn-sm"
+                style={{ textDecoration: "none" }}
+              >
+                <Plus style={{ width: 15, height: 15 }} />
+                Submit Report
+              </Link>
+
+              {/* Mobile hamburger */}
+              <button
+                onClick={() => setMobileOpen(true)}
+                className="md:hidden btn-ghost btn btn-sm"
+                aria-label="Open navigation menu"
+                style={{ padding: "8px" }}
+              >
+                <Menu style={{ width: 20, height: 20 }} />
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile drawer overlay */}
+      {mobileOpen && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 100,
+            display: "flex",
+          }}
+        >
+          <div
+            style={{ flex: 1, background: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)" }}
+            onClick={() => setMobileOpen(false)}
+          />
+
+          <div
+            style={{
+              width: 290,
+              background: "var(--surface)",
+              borderLeft: "1px solid var(--border)",
+              display: "flex",
+              flexDirection: "column",
+              padding: "24px 20px",
+              gap: 8,
+              boxShadow: "var(--shadow-hover)",
+              animation: "fade-up 0.2s ease-out",
+            }}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <span
+                style={{
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  fontWeight: 700,
+                  fontSize: 16,
+                  color: "var(--ink)",
+                }}
+              >
+                Menu
+              </span>
+              <button
+                onClick={() => setMobileOpen(false)}
+                className="btn btn-ghost btn-sm"
+                aria-label="Close navigation"
+                style={{ padding: 6 }}
+              >
+                <X style={{ width: 18, height: 18 }} />
+              </button>
+            </div>
+
+            <Link
+              href="/"
+              onClick={() => setMobileOpen(false)}
+              className={`nav-link ${pathname === "/" ? "active" : ""}`}
+              style={{ textDecoration: "none", padding: "10px 14px" }}
+            >
+              <Search style={{ width: 16, height: 16 }} />
+              Browse all reports
             </Link>
 
             <Link
               href="/report/new?type=lost"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/10 text-rose-300 border border-rose-500/20 hover:bg-rose-500/20 transition-colors ml-2"
+              onClick={() => setMobileOpen(false)}
+              className="nav-link"
+              style={{ textDecoration: "none", padding: "10px 14px" }}
             >
-              <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
-              Report Lost Item
+              <span style={{ width: 10, height: 10, borderRadius: "50%", background: "var(--lost)", flexShrink: 0 }} />
+              Report a lost item
             </Link>
 
             <Link
               href="/report/new?type=found"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 hover:bg-emerald-500/20 transition-colors"
+              onClick={() => setMobileOpen(false)}
+              className="nav-link"
+              style={{ textDecoration: "none", padding: "10px 14px" }}
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-              Report Found Item
+              <span style={{ width: 10, height: 10, borderRadius: "50%", background: "var(--found)", flexShrink: 0 }} />
+              Report a found item
             </Link>
-          </nav>
 
-          {/* CTA Button */}
-          <div className="flex items-center gap-3">
-            <Link
-              href="/report/new"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white shadow-md shadow-indigo-600/25 hover:shadow-indigo-600/40 transition-all duration-200 active:scale-95"
-            >
-              <PlusCircle className="w-4 h-4" />
-              <span>Submit Report</span>
-            </Link>
+            <div style={{ marginTop: 12 }}>
+              <Link
+                href="/report/new"
+                onClick={() => setMobileOpen(false)}
+                className="btn btn-primary"
+                style={{ textDecoration: "none", width: "100%", justifyContent: "center" }}
+              >
+                <Plus style={{ width: 16, height: 16 }} />
+                Submit New Report
+              </Link>
+            </div>
           </div>
         </div>
-      </div>
-    </header>
+      )}
+    </>
   );
 }

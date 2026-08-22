@@ -4,18 +4,16 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   Search,
-  Filter,
-  PlusCircle,
-  Sparkles,
-  Calendar,
-  Layers,
-  RotateCcw,
   SlidersHorizontal,
-  Compass,
-  CheckCircle2,
+  RotateCcw,
+  Plus,
   PackageSearch,
+  Calendar,
+  Sparkles,
+  Layers,
+  ShieldCheck,
 } from "lucide-react";
-import { ReportCard, ReportItem } from "@/components/ReportCard";
+import { ReportCard, ReportCardSkeleton, ReportItem } from "@/components/ReportCard";
 
 const CATEGORIES = [
   "All Categories",
@@ -31,52 +29,50 @@ const CATEGORIES = [
 ];
 
 export default function HomePage() {
-  const [reports, setReports] = useState<ReportItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedType, setSelectedType] = useState<string>("all");
+  const [reports, setReports]               = useState<ReportItem[]>([]);
+  const [loading, setLoading]               = useState(true);
+  const [fetchError, setFetchError]         = useState<string | null>(null);
+  const [searchQuery, setSearchQuery]       = useState("");
+  const [selectedType, setSelectedType]     = useState<string>("all");
   const [selectedCategory, setSelectedCategory] = useState<string>("All Categories");
-  const [dateFrom, setDateFrom] = useState<string>("");
-  const [dateTo, setDateTo] = useState<string>("");
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [dateFrom, setDateFrom]             = useState<string>("");
+  const [dateTo, setDateTo]                 = useState<string>("");
+  const [showDateFilters, setShowDateFilters] = useState(false);
 
-  // Fetch reports from API with query params
   const fetchReports = useCallback(async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const params = new URLSearchParams();
       if (selectedType !== "all") params.set("type", selectedType);
-      if (selectedCategory !== "All Categories")
-        params.set("category", selectedCategory);
+      if (selectedCategory !== "All Categories") params.set("category", selectedCategory);
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
       if (dateFrom) params.set("dateFrom", dateFrom);
       if (dateTo) params.set("dateTo", dateTo);
 
-      const res = await fetch(`/api/reports?${params.toString()}`);
+      const res  = await fetch(`/api/reports?${params.toString()}`);
       const data = await res.json();
       if (data.success && Array.isArray(data.reports)) {
         setReports(data.reports);
+      } else {
+        throw new Error(data.error || "Could not load reports.");
       }
-    } catch (err) {
-      console.error("Failed to fetch reports:", err);
+    } catch (err: any) {
+      setFetchError(err.message || "Something went wrong loading reports. Try refreshing the page.");
     } finally {
       setLoading(false);
     }
   }, [selectedType, selectedCategory, searchQuery, dateFrom, dateTo]);
 
-  // Debounced search / filter trigger
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchReports();
-    }, 200);
-    return () => clearTimeout(timer);
+    const t = setTimeout(fetchReports, 220);
+    return () => clearTimeout(t);
   }, [fetchReports]);
 
-  // Stats calculation
-  const totalReports = reports.length;
-  const lostCount = reports.filter((r) => r.type === "lost").length;
-  const foundCount = reports.filter((r) => r.type === "found").length;
-  const matchedCount = reports.filter((r) => r.status === "matched").length;
+  const totalReports  = reports.length;
+  const lostCount     = reports.filter((r) => r.type === "lost").length;
+  const foundCount    = reports.filter((r) => r.type === "found").length;
+  const matchedCount  = reports.filter((r) => r.status === "matched").length;
 
   const resetFilters = () => {
     setSearchQuery("");
@@ -84,6 +80,7 @@ export default function HomePage() {
     setSelectedCategory("All Categories");
     setDateFrom("");
     setDateTo("");
+    setShowDateFilters(false);
   };
 
   const hasActiveFilters =
@@ -94,119 +91,268 @@ export default function HomePage() {
     Boolean(dateTo);
 
   return (
-    <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
-      {/* Hero Banner Section */}
-      <div className="relative rounded-3xl p-8 sm:p-10 overflow-hidden glass-panel-glow border border-indigo-500/20">
-        {/* Background glow effects */}
-        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-80 h-80 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 -mb-20 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+    <div
+      className="mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8 relative"
+      style={{ maxWidth: 1200 }}
+    >
+      {/* ── Ambient Background Glow (Subtle & Beautiful in Light/Dark) ── */}
+      <div
+        className="pointer-events-none absolute top-4 left-1/4 -translate-x-1/2 w-96 h-96 rounded-full blur-3xl"
+        style={{
+          background: "radial-gradient(circle, var(--brand-glow) 0%, transparent 70%)",
+          opacity: 0.6,
+          zIndex: 0,
+        }}
+      />
+      <div
+        className="pointer-events-none absolute top-36 right-10 w-80 h-80 rounded-full blur-3xl"
+        style={{
+          background: "radial-gradient(circle, rgba(31, 169, 138, 0.12) 0%, transparent 70%)",
+          opacity: 0.5,
+          zIndex: 0,
+        }}
+      />
 
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div className="space-y-3 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
-              <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Smart Jaccard & Proximity Match Engine</span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-              Campus Lost & Found,{" "}
-              <span className="bg-gradient-to-r from-indigo-400 via-purple-300 to-emerald-400 bg-clip-text text-transparent">
-                Intelligently Matched.
-              </span>
-            </h1>
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-              Report lost items or items you found around campus. Our matching
-              engine instantly cross-references keywords, categories, locations,
-              and timestamps to connect items with their rightful owners.
-            </p>
+      {/* ── Header Section ──────────────────────────────────────── */}
+      <div className="animate-in relative z-10">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-[var(--brand-glow)] text-[var(--brand)] border border-[var(--brand)]/20 mb-3">
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>Automated Campus Cross-Matching</span>
+        </div>
+
+        <h1
+          style={{
+            fontFamily: "'Space Grotesk', sans-serif",
+            fontWeight: 700,
+            fontSize: "clamp(28px, 5vw, 42px)",
+            color: "var(--ink)",
+            letterSpacing: "-0.03em",
+            lineHeight: 1.15,
+            marginBottom: 10,
+          }}
+        >
+          Campus Lost &amp; Found
+        </h1>
+        <p style={{ fontSize: 16, color: "var(--muted)", maxWidth: 580, lineHeight: "26px" }}>
+          Report a missing item or something you found — our system instantly cross-references keywords, locations, and time to reconnect items with their rightful owners.
+        </p>
+
+        {/* Quick Action Buttons */}
+        <div className="flex flex-wrap gap-3.5 mt-6">
+          <Link
+            href="/report/new?type=lost"
+            className="btn btn-lost"
+            style={{ textDecoration: "none" }}
+          >
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: "50%",
+                background: "rgba(255,255,255,0.7)",
+              }}
+            />
+            I Lost Something
+          </Link>
+          <Link
+            href="/report/new?type=found"
+            className="btn btn-found"
+            style={{ textDecoration: "none" }}
+          >
+            <Plus style={{ width: 15, height: 15 }} />
+            I Found Something
+          </Link>
+        </div>
+      </div>
+
+      {/* ── Live Stat Ribbon ─────────────────────────────────── */}
+      <div
+        className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 animate-in relative z-10"
+        style={{ animationDelay: "40ms" }}
+      >
+        {/* Total Reports */}
+        <div
+          className="stat-card"
+          style={{
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+          }}
+        >
+          <div
+            style={{
+              fontSize: 11,
+              color: "var(--muted)",
+              fontWeight: 700,
+              textTransform: "uppercase",
+              letterSpacing: "0.06em",
+              marginBottom: 4,
+            }}
+          >
+            Total Reports
           </div>
-
-          {/* Quick Action Buttons */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 w-full md:w-auto">
-            <Link
-              href="/report/new?type=lost"
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm bg-rose-500 hover:bg-rose-600 text-white shadow-lg shadow-rose-500/25 transition-all duration-200 active:scale-95"
-            >
-              <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-              I Lost Something
-            </Link>
-            <Link
-              href="/report/new?type=found"
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/25 transition-all duration-200 active:scale-95"
-            >
-              <PlusCircle className="w-4 h-4" />
-              I Found Something
-            </Link>
+          <div
+            style={{
+              fontFamily: "'JetBrains Mono', monospace",
+              fontWeight: 700,
+              fontSize: 30,
+              color: "var(--ink)",
+              lineHeight: 1,
+            }}
+          >
+            {totalReports}
           </div>
         </div>
 
-        {/* Live Counters Ribbon */}
-        <div className="mt-8 pt-6 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
-            <span className="text-xs text-slate-400 block font-medium">Total Reports</span>
-            <span className="text-2xl font-bold text-white font-mono">{totalReports}</span>
+        {/* Lost Items */}
+        <div
+          className="stat-card"
+          style={{
+            background: "var(--lost-bg)",
+            border: "1px solid var(--lost-border)",
+          }}
+        >
+          <div
+            style={{
+              fontSize: 11,
+              color: "var(--lost)",
+              fontWeight: 700,
+              textTransform: "uppercase",
+              letterSpacing: "0.06em",
+              marginBottom: 4,
+            }}
+          >
+            Lost Items
           </div>
-          <div className="bg-rose-950/20 rounded-xl p-3.5 border border-rose-900/30">
-            <span className="text-xs text-rose-300 block font-medium">Lost Items</span>
-            <span className="text-2xl font-bold text-rose-400 font-mono">{lostCount}</span>
+          <div
+            style={{
+              fontFamily: "'JetBrains Mono', monospace",
+              fontWeight: 700,
+              fontSize: 30,
+              color: "var(--lost)",
+              lineHeight: 1,
+            }}
+          >
+            {lostCount}
           </div>
-          <div className="bg-emerald-950/20 rounded-xl p-3.5 border border-emerald-900/30">
-            <span className="text-xs text-emerald-300 block font-medium">Found Items</span>
-            <span className="text-2xl font-bold text-emerald-400 font-mono">{foundCount}</span>
+        </div>
+
+        {/* Found Items */}
+        <div
+          className="stat-card"
+          style={{
+            background: "var(--found-bg)",
+            border: "1px solid var(--found-border)",
+          }}
+        >
+          <div
+            style={{
+              fontSize: 11,
+              color: "var(--found)",
+              fontWeight: 700,
+              textTransform: "uppercase",
+              letterSpacing: "0.06em",
+              marginBottom: 4,
+            }}
+          >
+            Found Items
           </div>
-          <div className="bg-indigo-950/20 rounded-xl p-3.5 border border-indigo-900/30">
-            <span className="text-xs text-indigo-300 block font-medium">Resolved Matches</span>
-            <span className="text-2xl font-bold text-indigo-400 font-mono">{matchedCount}</span>
+          <div
+            style={{
+              fontFamily: "'JetBrains Mono', monospace",
+              fontWeight: 700,
+              fontSize: 30,
+              color: "var(--found)",
+              lineHeight: 1,
+            }}
+          >
+            {foundCount}
+          </div>
+        </div>
+
+        {/* Resolved Matches */}
+        <div
+          className="stat-card"
+          style={{
+            background: "var(--brand-glow)",
+            border: "1px solid var(--brand)",
+          }}
+        >
+          <div
+            style={{
+              fontSize: 11,
+              color: "var(--brand)",
+              fontWeight: 700,
+              textTransform: "uppercase",
+              letterSpacing: "0.06em",
+              marginBottom: 4,
+            }}
+          >
+            Resolved Matches
+          </div>
+          <div
+            style={{
+              fontFamily: "'JetBrains Mono', monospace",
+              fontWeight: 700,
+              fontSize: 30,
+              color: "var(--brand)",
+              lineHeight: 1,
+            }}
+          >
+            {matchedCount}
           </div>
         </div>
       </div>
 
-      {/* Search & Filter Control Bar */}
-      <div className="glass-panel rounded-2xl p-4 sm:p-5 border border-slate-800 space-y-4">
-        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
-          {/* Main Search Input */}
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search by keywords (e.g. 'black backpack', 'macbook', 'keys')..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/70 text-slate-100 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
-            />
-          </div>
+      {/* ── Search & Filter Bar ───────────────────────────────── */}
+      <div
+        className="animate-in space-y-3.5 relative z-10 card"
+        style={{
+          padding: "16px 18px",
+          animationDelay: "80ms",
+        }}
+      >
+        {/* Row 1: Full-width search input */}
+        <div className="relative w-full">
+          <Search
+            style={{
+              position: "absolute",
+              left: 14,
+              top: "50%",
+              transform: "translateY(-50%)",
+              width: 16,
+              height: 16,
+              color: "var(--muted)",
+              pointerEvents: "none",
+            }}
+          />
+          <input
+            type="text"
+            placeholder="Search by keywords (e.g. 'AirPods', 'blue hydro flask', 'Keys') or location…"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="input input-icon-left"
+            aria-label="Search campus reports"
+          />
+        </div>
 
-          {/* Type Segmented Controls */}
-          <div className="flex items-center p-1 rounded-xl bg-slate-900/90 border border-slate-700/70 shrink-0">
-            <button
-              onClick={() => setSelectedType("all")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                selectedType === "all"
-                  ? "bg-indigo-600 text-white shadow-sm"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              All Items
-            </button>
-            <button
-              onClick={() => setSelectedType("lost")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                selectedType === "lost"
-                  ? "bg-rose-500 text-white shadow-sm"
-                  : "text-slate-400 hover:text-rose-300"
-              }`}
-            >
-              Lost Only
-            </button>
-            <button
-              onClick={() => setSelectedType("found")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                selectedType === "found"
-                  ? "bg-emerald-600 text-white shadow-sm"
-                  : "text-slate-400 hover:text-emerald-300"
-              }`}
-            >
-              Found Only
-            </button>
+        {/* Row 2: Filter Controls with horizontal scroll on mobile */}
+        <div className="flex items-center gap-3 overflow-x-auto pb-1 sm:pb-0 scrollbar-none flex-nowrap sm:flex-wrap">
+          {/* Segmented Pill Group: All / Lost / Found */}
+          <div className="segment-pill-group shrink-0" role="group" aria-label="Filter report type">
+            {(["all", "lost", "found"] as const).map((t) => {
+              const label = t === "all" ? "All Items" : t === "lost" ? "Lost" : "Found";
+              const isActive = selectedType === t;
+              return (
+                <button
+                  key={t}
+                  className={`segment-pill ${isActive ? "active" : ""}`}
+                  onClick={() => setSelectedType(t)}
+                  type="button"
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
 
           {/* Category Dropdown */}
@@ -214,148 +360,237 @@ export default function HomePage() {
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="w-full md:w-auto px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/70 text-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="input"
+              style={{
+                width: "auto",
+                minWidth: 160,
+                cursor: "pointer",
+                paddingRight: 32,
+              }}
+              aria-label="Filter by category"
             >
               {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat} className="bg-slate-900 text-white">
+                <option key={cat} value={cat} style={{ background: "var(--surface)", color: "var(--ink)" }}>
                   {cat}
                 </option>
               ))}
             </select>
           </div>
 
-          {/* Filter Toggle Button */}
+          {/* Dates Button */}
           <button
-            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-            className={`flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-medium border transition-colors ${
-              showAdvancedFilters || dateFrom || dateTo
-                ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/40"
-                : "bg-slate-900/80 text-slate-400 border-slate-700/70 hover:text-slate-200"
-            }`}
+            type="button"
+            className={`btn btn-sm shrink-0 ${showDateFilters || dateFrom || dateTo ? "btn-primary" : "btn-secondary"}`}
+            onClick={() => setShowDateFilters((v) => !v)}
+            aria-label="Filter by date range"
+            aria-expanded={showDateFilters}
           >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <Calendar style={{ width: 14, height: 14 }} />
             <span>Dates</span>
           </button>
 
-          {/* Clear Filters */}
+          {/* Reset Filters */}
           {hasActiveFilters && (
             <button
+              type="button"
+              className="btn btn-sm btn-ghost shrink-0"
               onClick={resetFilters}
               title="Reset all filters"
-              className="p-2.5 rounded-xl bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition-colors shrink-0 flex items-center justify-center"
+              aria-label="Reset all filters"
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw style={{ width: 14, height: 14 }} />
+              <span>Reset</span>
             </button>
           )}
         </div>
 
-        {/* Date Range Drawer (if toggled) */}
-        {showAdvancedFilters && (
-          <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center gap-4 text-xs">
+        {/* Date Filter Drawer */}
+        {showDateFilters && (
+          <div
+            className="flex flex-wrap items-center gap-3 pt-3 mt-1"
+            style={{ borderTop: "1px solid var(--border)" }}
+          >
+            <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>Filter by event date:</span>
             <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-indigo-400" />
-              <span className="text-slate-300 font-medium">Date Range:</span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="text-slate-400">From:</span>
+              <label htmlFor="dateFrom" className="label" style={{ marginBottom: 0, textTransform: "none", letterSpacing: 0, fontSize: 12 }}>From</label>
               <input
+                id="dateFrom"
                 type="date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 text-xs focus:ring-1 focus:ring-indigo-500"
+                className="input"
+                style={{ width: "auto", fontSize: 13, minHeight: 36, padding: "4px 10px" }}
               />
             </div>
-
             <div className="flex items-center gap-2">
-              <span className="text-slate-400">To:</span>
+              <label htmlFor="dateTo" className="label" style={{ marginBottom: 0, textTransform: "none", letterSpacing: 0, fontSize: 12 }}>To</label>
               <input
+                id="dateTo"
                 type="date"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 text-xs focus:ring-1 focus:ring-indigo-500"
+                className="input"
+                style={{ width: "auto", fontSize: 13, minHeight: 36, padding: "4px 10px" }}
               />
             </div>
-
             {(dateFrom || dateTo) && (
               <button
-                onClick={() => {
-                  setDateFrom("");
-                  setDateTo("");
-                }}
-                className="text-indigo-400 hover:underline font-medium"
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={() => { setDateFrom(""); setDateTo(""); }}
               >
-                Clear Dates
+                Clear dates
               </button>
             )}
           </div>
         )}
       </div>
 
-      {/* Reports Grid */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2">
-            <Layers className="w-5 h-5 text-indigo-400" />
-            <span>Campus Item Reports</span>
-            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+      {/* ── Results Section ───────────────────────────────────── */}
+      <section className="relative z-10">
+        <div
+          className="flex items-center justify-between mb-4"
+          style={{ animationDelay: "100ms" }}
+        >
+          <div className="flex items-center gap-2">
+            <h2
+              style={{
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontWeight: 600,
+                fontSize: 17,
+                color: "var(--ink)",
+                letterSpacing: "-0.01em",
+              }}
+            >
+              Campus Reports
+            </h2>
+            <span
+              style={{
+                fontFamily: "'JetBrains Mono', monospace",
+                fontSize: 12,
+                fontWeight: 600,
+                color: "var(--muted)",
+                background: "var(--surface-hover)",
+                border: "1px solid var(--border)",
+                borderRadius: 9999,
+                padding: "2px 10px",
+              }}
+            >
               {reports.length}
             </span>
-          </h2>
-          
-          <span className="text-xs text-slate-400">
-            Click any report to view AI-ranked matches
+          </div>
+          <span style={{ fontSize: 12, color: "var(--muted)" }}>
+            Click any report to view potential matches
           </span>
         </div>
 
-        {/* Loading Skeletons */}
-        {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-              <div
-                key={n}
-                className="rounded-2xl bg-slate-900/60 border border-slate-800 h-80 animate-pulse p-4 flex flex-col justify-between"
-              >
-                <div className="w-full h-40 bg-slate-800/60 rounded-xl mb-3" />
-                <div className="space-y-2">
-                  <div className="w-20 h-4 bg-slate-800 rounded" />
-                  <div className="w-full h-5 bg-slate-800 rounded" />
-                  <div className="w-2/3 h-3 bg-slate-800 rounded" />
-                </div>
-                <div className="w-full h-6 bg-slate-800/40 rounded mt-4" />
-              </div>
+        {/* Error */}
+        {fetchError && !loading && (
+          <div
+            className="flex flex-col items-center gap-3 py-16 text-center"
+            style={{ color: "var(--muted)" }}
+          >
+            <div
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 12,
+                background: "var(--lost-bg)",
+                border: "1px solid var(--lost-border)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: 22,
+              }}
+            >
+              ⚠
+            </div>
+            <div>
+              <p style={{ fontWeight: 600, color: "var(--ink)", fontSize: 15, marginBottom: 4 }}>
+                Couldn't load reports
+              </p>
+              <p style={{ fontSize: 13 }}>{fetchError}</p>
+            </div>
+            <button className="btn btn-secondary btn-sm" onClick={fetchReports}>
+              Try again
+            </button>
+          </div>
+        )}
+
+        {/* Skeleton loading matching real card shape */}
+        {loading && !fetchError && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 stagger">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <ReportCardSkeleton key={i} />
             ))}
           </div>
-        ) : reports.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        )}
+
+        {/* Results grid */}
+        {!loading && !fetchError && reports.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 stagger">
             {reports.map((report) => (
               <ReportCard key={report.id} report={report} />
             ))}
           </div>
-        ) : (
-          /* Empty State */
-          <div className="rounded-3xl glass-panel p-12 text-center border border-slate-800/80 space-y-4 max-w-lg mx-auto">
-            <div className="w-16 h-16 rounded-2xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 mx-auto flex items-center justify-center">
-              <PackageSearch className="w-8 h-8" />
+        )}
+
+        {/* Empty state with clear next actions */}
+        {!loading && !fetchError && reports.length === 0 && (
+          <div
+            className="flex flex-col items-center text-center py-16 gap-4 mx-auto animate-in"
+            style={{ maxWidth: 420 }}
+          >
+            <div
+              style={{
+                width: 64,
+                height: 64,
+                borderRadius: 16,
+                background: "var(--brand-glow)",
+                border: "1px solid var(--brand)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <PackageSearch style={{ width: 28, height: 28, color: "var(--brand)" }} />
             </div>
+
             <div>
-              <h3 className="text-lg font-bold text-white">No reports match your filters</h3>
-              <p className="text-xs text-slate-400 mt-1">
-                Try searching for different keywords, clearing date filters, or switch categories.
+              <h3
+                style={{
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  fontWeight: 700,
+                  fontSize: 18,
+                  color: "var(--ink)",
+                  marginBottom: 6,
+                }}
+              >
+                {hasActiveFilters
+                  ? "No items match your search"
+                  : "No reports yet"}
+              </h3>
+              <p style={{ fontSize: 14, color: "var(--muted)", lineHeight: "22px" }}>
+                {hasActiveFilters
+                  ? "Try a different keyword, clear your date range, or reset filters to see all campus items."
+                  : "Submit the first report to help reconnect lost items with their owners."}
               </p>
             </div>
-            <div className="pt-2 flex justify-center gap-3">
-              <button
-                onClick={resetFilters}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors"
-              >
-                Reset All Filters
-              </button>
+
+            <div className="flex gap-2.5">
+              {hasActiveFilters && (
+                <button className="btn btn-secondary btn-sm" onClick={resetFilters}>
+                  <RotateCcw style={{ width: 14, height: 14 }} />
+                  Clear filters
+                </button>
+              )}
               <Link
                 href="/report/new"
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors"
+                className="btn btn-primary btn-sm"
+                style={{ textDecoration: "none" }}
               >
-                Create New Report
+                <Plus style={{ width: 14, height: 14 }} />
+                Submit a Report
               </Link>
             </div>
           </div>

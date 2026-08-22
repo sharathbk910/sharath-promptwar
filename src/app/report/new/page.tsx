@@ -1,22 +1,19 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
-  Upload,
   X,
   Camera,
   MapPin,
-  Calendar,
   User,
   Mail,
-  FileText,
-  Tag,
-  Sparkles,
-  AlertCircle,
   Check,
+  AlertCircle,
+  Loader2,
+  Sparkles,
 } from "lucide-react";
 
 const CATEGORIES = [
@@ -41,448 +38,606 @@ const CAMPUS_LOCATIONS = [
   "Campus Bookstore",
 ];
 
-export default function NewReportPage() {
-  const router = useRouter();
+function NewReportInner() {
+  const router       = useRouter();
   const searchParams = useSearchParams();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Form states
   const initialType = searchParams.get("type") === "found" ? "found" : "lost";
-  const [type, setType] = useState<"lost" | "found">(initialType);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [category, setCategory] = useState("Bags");
-  const [location, setLocation] = useState("");
-  
-  // Format current datetime for input
-  const getDefaultDateTime = () => {
+  const [type, setType]                   = useState<"lost" | "found">(initialType);
+  const [title, setTitle]                 = useState("");
+  const [description, setDescription]    = useState("");
+  const [category, setCategory]           = useState("Bags");
+  const [location, setLocation]           = useState("");
+  const [eventTime, setEventTime]         = useState(() => {
     const now = new Date();
     now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
     return now.toISOString().slice(0, 16);
-  };
-  
-  const [eventTime, setEventTime] = useState(getDefaultDateTime());
-  const [reporterName, setReporterName] = useState("");
+  });
+  const [reporterName, setReporterName]       = useState("");
   const [reporterContact, setReporterContact] = useState("");
+  const [selectedFile, setSelectedFile]       = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl]           = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting]       = useState(false);
+  const [errorMsg, setErrorMsg]               = useState<string | null>(null);
 
-  // Photo upload states
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
 
-  // Submission state
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  // Update type if URL query changes
   useEffect(() => {
-    const qType = searchParams.get("type");
-    if (qType === "found" || qType === "lost") {
-      setType(qType);
-    }
+    const q = searchParams.get("type");
+    if (q === "found" || q === "lost") setType(q);
   }, [searchParams]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 10 * 1024 * 1024) {
-        setErrorMsg("Photo must be less than 10MB");
-        return;
-      }
-      setSelectedFile(file);
-      const url = URL.createObjectURL(file);
-      setPreviewUrl(url);
-      setErrorMsg(null);
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setErrorMsg("Photo must be less than 10 MB.");
+      return;
     }
+    setSelectedFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+    setErrorMsg(null);
   };
 
   const removePhoto = () => {
     setSelectedFile(null);
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
-    }
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
+
+  const markTouched = (field: string) =>
+    setTouched((prev) => ({ ...prev, [field]: true }));
+
+  const fieldErrors: Record<string, string> = {};
+  if (touched.title && !title.trim())
+    fieldErrors.title = "Please provide an item title.";
+  if (touched.description && !description.trim())
+    fieldErrors.description = "A description helps the matching engine find the right item.";
+  if (touched.location && !location.trim())
+    fieldErrors.location = "Campus location is required.";
+  if (touched.reporterName && !reporterName.trim())
+    fieldErrors.reporterName = "Your name is required.";
+  if (touched.reporterContact && !reporterContact.trim())
+    fieldErrors.reporterContact = "Contact info is required so people can reach you.";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setTouched({ title: true, description: true, location: true, reporterName: true, reporterContact: true });
     setErrorMsg(null);
 
-    // Validation
-    if (!title.trim()) {
-      setErrorMsg("Please provide an item title.");
-      return;
-    }
-    if (!description.trim()) {
-      setErrorMsg("Please describe the item to assist with automatic matching.");
-      return;
-    }
-    if (!location.trim()) {
-      setErrorMsg("Please provide the campus location where the item was lost or found.");
-      return;
-    }
-    if (!reporterName.trim() || !reporterContact.trim()) {
-      setErrorMsg("Please provide your name and contact information.");
+    if (!title.trim() || !description.trim() || !location.trim() || !reporterName.trim() || !reporterContact.trim()) {
+      setErrorMsg("Please fill in all required fields before submitting.");
       return;
     }
 
     setIsSubmitting(true);
-
     try {
-      const formData = new FormData();
-      formData.append("type", type);
-      formData.append("title", title.trim());
-      formData.append("description", description.trim());
-      formData.append("category", category);
-      formData.append("location", location.trim());
-      formData.append("eventTime", new Date(eventTime).toISOString());
-      formData.append("reporterName", reporterName.trim());
-      formData.append("reporterContact", reporterContact.trim());
+      const fd = new FormData();
+      fd.append("type", type);
+      fd.append("title", title.trim());
+      fd.append("description", description.trim());
+      fd.append("category", category);
+      fd.append("location", location.trim());
+      fd.append("eventTime", new Date(eventTime).toISOString());
+      fd.append("reporterName", reporterName.trim());
+      fd.append("reporterContact", reporterContact.trim());
+      if (selectedFile) fd.append("photo", selectedFile);
 
-      if (selectedFile) {
-        formData.append("photo", selectedFile);
-      }
-
-      const res = await fetch("/api/reports", {
-        method: "POST",
-        body: formData,
-      });
-
+      const res  = await fetch("/api/reports", { method: "POST", body: fd });
       const data = await res.json();
 
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Failed to submit report");
-      }
-
-      // Redirect directly to the report's detail view to inspect possible matches
+      if (!res.ok || !data.success) throw new Error(data.error || "Submission failed.");
       router.push(`/report/${data.report.id}`);
     } catch (err: any) {
-      console.error("Submission error:", err);
       setErrorMsg(err.message || "An unexpected error occurred. Please try again.");
       setIsSubmitting(false);
     }
   };
 
   const isLost = type === "lost";
+  const typeColor = isLost ? "var(--lost)" : "var(--found)";
+
+  const Label = ({ htmlFor, required, children }: { htmlFor?: string; required?: boolean; children: React.ReactNode }) => (
+    <label htmlFor={htmlFor} className="label">
+      {children}
+      {required && <span style={{ color: "#E03E2D", marginLeft: 2 }} aria-hidden>*</span>}
+    </label>
+  );
+
+  const FieldError = ({ msg }: { msg?: string }) =>
+    msg ? (
+      <div
+        className="flex items-center gap-1.5 mt-1"
+        style={{ fontSize: 12, color: "#E03E2D" }}
+        role="alert"
+      >
+        <AlertCircle style={{ width: 12, height: 12, flexShrink: 0 }} />
+        {msg}
+      </div>
+    ) : null;
 
   return (
-    <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8 max-w-3xl mx-auto space-y-6">
-      {/* Back Navigation */}
-      <div className="flex items-center justify-between">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to All Reports</span>
-        </Link>
-      </div>
+    <div
+      className="mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6"
+      style={{ maxWidth: 680 }}
+    >
+      {/* Back link */}
+      <Link
+        href="/"
+        className="flex items-center gap-1.5 animate-in"
+        style={{ textDecoration: "none", fontSize: 13, color: "var(--muted)", fontWeight: 500 }}
+      >
+        <ArrowLeft style={{ width: 14, height: 14 }} />
+        All Reports
+      </Link>
 
-      {/* Main Form Card */}
-      <div className="glass-panel rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-2xl relative overflow-hidden">
-        {/* Glow Header Accent */}
-        <div
-          className={`absolute top-0 left-0 right-0 h-1.5 transition-colors duration-300 ${
-            isLost ? "bg-gradient-to-r from-rose-500 via-red-500 to-amber-500" : "bg-gradient-to-r from-emerald-400 via-teal-500 to-indigo-500"
-          }`}
-        />
+      {/* Form card */}
+      <div
+        className="card animate-in"
+        style={{ overflow: "hidden", animationDelay: "30ms" }}
+      >
+        {/* Type colour bar */}
+        <div style={{ height: 4, background: typeColor, transition: "background 200ms ease" }} />
 
-        <div className="mb-6">
-          <div className="flex items-center gap-2 mb-2">
-            <span
-              className={`text-xs px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
-                isLost
-                  ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                  : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-              }`}
+        <div style={{ padding: "28px 28px 32px" }}>
+          {/* Page heading */}
+          <div className="mb-6">
+            <div className="flex items-center gap-2 mb-2">
+              <span
+                className={`badge ${isLost ? "badge-lost" : "badge-found"}`}
+              >
+                {isLost ? "Lost Item" : "Found Item"}
+              </span>
+              <span style={{ fontSize: 12, color: "var(--muted)" }}>Instant match on submit</span>
+            </div>
+            <h1
+              style={{
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontWeight: 700,
+                fontSize: 26,
+                letterSpacing: "-0.03em",
+                color: "var(--ink)",
+              }}
             >
-              New Campus Report
-            </span>
-            <span className="text-xs text-slate-400 font-medium">Instant AI Match</span>
+              {isLost ? "Report a Lost Item" : "Report a Found Item"}
+            </h1>
+            <p style={{ fontSize: 14, color: "var(--muted)", marginTop: 4 }}>
+              The more detail you add, the better the matching engine works.
+            </p>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
-            {isLost ? "Report a Lost Item" : "Report a Found Item"}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Provide details below. Our matching system will instantly cross-reference your report against existing reports.
-          </p>
-        </div>
+          {/* Global error */}
+          {errorMsg && (
+            <div
+              className="flex items-center gap-2 mb-5 p-3 rounded-lg"
+              style={{
+                background: "var(--lost-bg)",
+                border: "1px solid var(--lost-border)",
+                fontSize: 13,
+                color: "var(--lost)",
+              }}
+              role="alert"
+            >
+              <AlertCircle style={{ width: 15, height: 15, flexShrink: 0 }} />
+              {errorMsg}
+            </div>
+          )}
 
-        {/* Error Alert */}
-        {errorMsg && (
-          <div className="mb-6 p-4 rounded-xl bg-rose-950/70 border border-rose-500/40 text-rose-200 text-xs flex items-center gap-3">
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* 1. Report Type Switcher */}
-          <div>
-            <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
-              1. What kind of report is this?
-            </label>
-            <div className="grid grid-cols-2 gap-3 p-1.5 bg-slate-900/90 rounded-2xl border border-slate-800">
-              <button
-                type="button"
-                onClick={() => setType("lost")}
-                className={`py-3 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
-                  isLost
-                    ? "bg-rose-500 text-white shadow-lg shadow-rose-500/25 ring-2 ring-rose-400/40"
-                    : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
-                }`}
+          <form onSubmit={handleSubmit} noValidate>
+            {/* ── Section 1: Report Type ─────────────────────────── */}
+            <fieldset style={{ border: "none", padding: 0, marginBottom: 24 }}>
+              <legend className="label" style={{ marginBottom: 8 }}>What kind of report?</legend>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: 8,
+                  padding: 6,
+                  background: "var(--surface-hover)",
+                  borderRadius: 10,
+                  border: "1px solid var(--border)",
+                }}
               >
-                <span className="w-2.5 h-2.5 rounded-full bg-white animate-pulse" />
-                I Lost Something
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setType("found")}
-                className={`py-3 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
-                  !isLost
-                    ? "bg-emerald-600 text-white shadow-lg shadow-emerald-600/25 ring-2 ring-emerald-400/40"
-                    : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
-                }`}
-              >
-                <Check className="w-4 h-4" />
-                I Found Something
-              </button>
-            </div>
-          </div>
-
-          {/* 2. Item Details (Title, Category, Description) */}
-          <div className="space-y-4 pt-2">
-            <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
-              2. Item Information
-            </label>
-
-            {/* Title */}
-            <div>
-              <label className="block text-xs text-slate-300 font-medium mb-1">
-                Item Title <span className="text-rose-400">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                placeholder={isLost ? "e.g., Black Jansport Backpack with stickers" : "e.g., Apple AirPods in White Case"}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700/80 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
-
-            {/* Category Dropdown */}
-            <div>
-              <label className="block text-xs text-slate-300 font-medium mb-1">
-                Category <span className="text-rose-400">*</span>
-              </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700/80 text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              >
-                {CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Description */}
-            <div>
-              <label className="block text-xs text-slate-300 font-medium mb-1">
-                Detailed Description <span className="text-rose-400">*</span>
-              </label>
-              <textarea
-                required
-                rows={3}
-                placeholder="Include color, brand, distinct marks, stickers, contents, or defining characteristics to boost similarity match accuracy..."
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700/80 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none leading-relaxed"
-              />
-            </div>
-          </div>
-
-          {/* 3. Location & Time */}
-          <div className="space-y-4 pt-2">
-            <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
-              3. Where & When
-            </label>
-
-            {/* Location with Quick Chips */}
-            <div>
-              <label className="block text-xs text-slate-300 font-medium mb-1">
-                Campus Location <span className="text-rose-400">*</span>
-              </label>
-              <div className="relative">
-                <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g., Main Library 2nd Floor Study Room 204"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700/80 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-
-              {/* Quick campus shortcuts */}
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <span className="text-[11px] text-slate-400 py-0.5">Presets:</span>
-                {CAMPUS_LOCATIONS.map((loc) => (
-                  <button
-                    key={loc}
-                    type="button"
-                    onClick={() => setLocation(loc)}
-                    className="text-[11px] px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors"
-                  >
-                    {loc}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Date and Time */}
-            <div>
-              <label className="block text-xs text-slate-300 font-medium mb-1">
-                Approximate Date & Time <span className="text-rose-400">*</span>
-              </label>
-              <div className="relative">
-                <input
-                  type="datetime-local"
-                  required
-                  value={eventTime}
-                  onChange={(e) => setEventTime(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700/80 text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* 4. Photo Upload (Optional) */}
-          <div className="space-y-3 pt-2">
-            <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
-              4. Photo (Optional)
-            </label>
-
-            {previewUrl ? (
-              <div className="relative rounded-2xl overflow-hidden border border-slate-700 bg-slate-900 max-w-sm">
-                <img
-                  src={previewUrl}
-                  alt="Item Preview"
-                  className="w-full h-48 object-cover"
-                />
                 <button
                   type="button"
-                  onClick={removePhoto}
-                  className="absolute top-2 right-2 p-1.5 rounded-full bg-slate-950/80 text-rose-400 hover:text-white hover:bg-rose-600 transition-colors"
-                  title="Remove photo"
+                  onClick={() => setType("lost")}
+                  style={{
+                    padding: "10px 16px",
+                    borderRadius: 7,
+                    border: "none",
+                    cursor: "pointer",
+                    fontFamily: "'Plus Jakarta Sans', sans-serif",
+                    fontWeight: 700,
+                    fontSize: 14,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
+                    transition: "all 180ms ease",
+                    background: isLost ? "var(--lost)" : "transparent",
+                    color: isLost ? "#fff" : "var(--muted)",
+                    boxShadow: isLost ? "0 2px 8px rgba(232,135,61,0.35)" : "none",
+                  }}
                 >
-                  <X className="w-4 h-4" />
+                  <span
+                    style={{
+                      width: 9,
+                      height: 9,
+                      borderRadius: "50%",
+                      background: isLost ? "rgba(255,255,255,0.7)" : "var(--lost)",
+                      flexShrink: 0,
+                    }}
+                  />
+                  I Lost Something
                 </button>
-                <div className="p-2 text-[11px] text-slate-400 truncate bg-slate-950/80 border-t border-slate-800">
-                  {selectedFile?.name}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setType("found")}
+                  style={{
+                    padding: "10px 16px",
+                    borderRadius: 7,
+                    border: "none",
+                    cursor: "pointer",
+                    fontFamily: "'Plus Jakarta Sans', sans-serif",
+                    fontWeight: 700,
+                    fontSize: 14,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
+                    transition: "all 180ms ease",
+                    background: !isLost ? "var(--found)" : "transparent",
+                    color: !isLost ? "#fff" : "var(--muted)",
+                    boxShadow: !isLost ? "0 2px 8px rgba(31,169,138,0.35)" : "none",
+                  }}
+                >
+                  <Check style={{ width: 15, height: 15 }} />
+                  I Found Something
+                </button>
               </div>
-            ) : (
-              <div
-                onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-slate-700 hover:border-indigo-500/60 rounded-2xl p-6 text-center cursor-pointer transition-colors bg-slate-900/40 hover:bg-slate-900/80 group"
-              >
-                <Camera className="w-8 h-8 text-slate-400 group-hover:text-indigo-400 mx-auto mb-2 transition-colors" />
-                <p className="text-xs font-semibold text-slate-300">
-                  Click to upload a photo of the item
-                </p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  PNG, JPG, WEBP up to 10MB
-                </p>
-              </div>
-            )}
+            </fieldset>
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleFileChange}
-            />
-          </div>
+            <hr className="divider" style={{ marginBottom: 20 }} />
 
-          {/* 5. Contact Information */}
-          <div className="space-y-4 pt-2">
-            <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
-              5. Your Contact Details
-            </label>
+            {/* ── Section 2: Item Info ───────────────────────────── */}
+            <div className="space-y-4" style={{ marginBottom: 20 }}>
+              <div className="section-label">Item information</div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Title */}
               <div>
-                <label className="block text-xs text-slate-300 font-medium mb-1">
-                  Your Full Name <span className="text-rose-400">*</span>
-                </label>
-                <div className="relative">
-                  <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Label htmlFor="title" required>Item title</Label>
+                <input
+                  id="title"
+                  type="text"
+                  className="input"
+                  placeholder={isLost ? "e.g. Black Jansport backpack with stickers" : "e.g. Apple AirPods in white case"}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  onBlur={() => markTouched("title")}
+                  style={fieldErrors.title ? { borderColor: "#E03E2D", boxShadow: "0 0 0 3px rgba(224,62,45,0.10)" } : {}}
+                  aria-describedby={fieldErrors.title ? "title-err" : undefined}
+                />
+                <FieldError msg={fieldErrors.title} />
+              </div>
+
+              {/* Category */}
+              <div>
+                <Label htmlFor="category" required>Category</Label>
+                <select
+                  id="category"
+                  className="input"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  style={{ cursor: "pointer", background: "var(--surface)", color: "var(--ink)" }}
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c} style={{ background: "var(--surface)", color: "var(--ink)" }}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Description */}
+              <div>
+                <Label htmlFor="description" required>Description</Label>
+                <textarea
+                  id="description"
+                  className="input"
+                  rows={4}
+                  placeholder="Include colour, brand, distinctive marks, stickers, contents, or any detail that helps identify the item…"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  onBlur={() => markTouched("description")}
+                  style={{
+                    resize: "vertical",
+                    lineHeight: "22px",
+                    ...(fieldErrors.description ? { borderColor: "#E03E2D", boxShadow: "0 0 0 3px rgba(224,62,45,0.10)" } : {}),
+                  }}
+                  aria-describedby={fieldErrors.description ? "desc-err" : undefined}
+                />
+                <FieldError msg={fieldErrors.description} />
+              </div>
+            </div>
+
+            <hr className="divider" style={{ marginBottom: 20 }} />
+
+            {/* ── Section 3: Where & When ────────────────────────── */}
+            <div className="space-y-4" style={{ marginBottom: 20 }}>
+              <div className="section-label">Where &amp; when</div>
+
+              {/* Location */}
+              <div>
+                <Label htmlFor="location" required>Campus location</Label>
+                <div style={{ position: "relative" }}>
+                  <MapPin
+                    style={{
+                      position: "absolute",
+                      left: 12,
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      width: 15,
+                      height: 15,
+                      color: "var(--muted)",
+                      pointerEvents: "none",
+                    }}
+                  />
                   <input
+                    id="location"
                     type="text"
-                    required
-                    placeholder="Alex Rivera"
-                    value={reporterName}
-                    onChange={(e) => setReporterName(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700/80 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="input input-icon-left"
+                    placeholder="e.g. Main Library 2nd Floor, Room 204"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    onBlur={() => markTouched("location")}
+                    style={fieldErrors.location ? { borderColor: "#E03E2D" } : {}}
                   />
                 </div>
+
+                {/* Location preset chips */}
+                <div className="flex flex-wrap gap-1.5 mt-2.5">
+                  {CAMPUS_LOCATIONS.map((loc) => (
+                    <button
+                      key={loc}
+                      type="button"
+                      className="location-chip"
+                      onClick={() => setLocation(loc)}
+                    >
+                      {loc}
+                    </button>
+                  ))}
+                </div>
+                <FieldError msg={fieldErrors.location} />
               </div>
 
+              {/* Date & time */}
               <div>
-                <label className="block text-xs text-slate-300 font-medium mb-1">
-                  Contact Email or Phone <span className="text-rose-400">*</span>
-                </label>
-                <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input
-                    type="text"
-                    required
-                    placeholder="alex@campus.edu or (555) 019-2834"
-                    value={reporterContact}
-                    onChange={(e) => setReporterContact(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700/80 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                <Label htmlFor="eventTime" required>Approximate date &amp; time</Label>
+                <input
+                  id="eventTime"
+                  type="datetime-local"
+                  className="input"
+                  value={eventTime}
+                  onChange={(e) => setEventTime(e.target.value)}
+                  style={{ background: "var(--surface)", color: "var(--ink)" }}
+                />
+              </div>
+            </div>
+
+            <hr className="divider" style={{ marginBottom: 20 }} />
+
+            {/* ── Section 4: Photo ───────────────────────────────── */}
+            <div style={{ marginBottom: 20 }}>
+              <div className="section-label" style={{ marginBottom: 8 }}>Photo (optional)</div>
+
+              {previewUrl ? (
+                <div
+                  style={{
+                    position: "relative",
+                    borderRadius: 10,
+                    overflow: "hidden",
+                    border: "1px solid var(--border)",
+                    maxWidth: 300,
+                  }}
+                >
+                  <img
+                    src={previewUrl}
+                    alt="Item preview"
+                    style={{ width: "100%", height: 180, objectFit: "cover", display: "block" }}
                   />
+                  <button
+                    type="button"
+                    onClick={removePhoto}
+                    aria-label="Remove photo"
+                    style={{
+                      position: "absolute",
+                      top: 8,
+                      right: 8,
+                      width: 28,
+                      height: 28,
+                      borderRadius: "50%",
+                      background: "var(--surface)",
+                      border: "1px solid var(--border)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      cursor: "pointer",
+                      color: "#E03E2D",
+                      boxShadow: "0 2px 6px rgba(0,0,0,0.2)",
+                    }}
+                  >
+                    <X style={{ width: 14, height: 14 }} />
+                  </button>
+                  <div
+                    style={{
+                      padding: "6px 10px",
+                      fontSize: 11,
+                      color: "var(--muted)",
+                      background: "var(--surface)",
+                      borderTop: "1px solid var(--border)",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {selectedFile?.name}
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  style={{
+                    width: "100%",
+                    padding: "24px 16px",
+                    border: "1.5px dashed var(--border)",
+                    borderRadius: 10,
+                    background: "var(--surface-hover)",
+                    cursor: "pointer",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    gap: 8,
+                    transition: "all 180ms ease",
+                  }}
+                  onMouseEnter={(e) => {
+                    (e.currentTarget as HTMLElement).style.borderColor = "var(--brand)";
+                    (e.currentTarget as HTMLElement).style.background = "var(--brand-glow)";
+                  }}
+                  onMouseLeave={(e) => {
+                    (e.currentTarget as HTMLElement).style.borderColor = "var(--border)";
+                    (e.currentTarget as HTMLElement).style.background = "var(--surface-hover)";
+                  }}
+                  aria-label="Upload photo"
+                >
+                  <Camera style={{ width: 24, height: 24, color: "var(--muted)" }} />
+                  <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>
+                    Click to upload a photo
+                  </span>
+                  <span style={{ fontSize: 12, color: "var(--muted)" }}>
+                    PNG, JPG, WEBP — max 10 MB
+                  </span>
+                </button>
+              )}
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleFileChange}
+                aria-label="Photo file input"
+              />
+            </div>
+
+            <hr className="divider" style={{ marginBottom: 20 }} />
+
+            {/* ── Section 5: Contact ─────────────────────────────── */}
+            <div style={{ marginBottom: 28 }}>
+              <div className="section-label" style={{ marginBottom: 8 }}>Your contact details</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Name */}
+                <div>
+                  <Label htmlFor="reporterName" required>Full name</Label>
+                  <div style={{ position: "relative" }}>
+                    <User
+                      style={{
+                        position: "absolute",
+                        left: 12,
+                        top: "50%",
+                        transform: "translateY(-50%)",
+                        width: 15,
+                        height: 15,
+                        color: "var(--muted)",
+                        pointerEvents: "none",
+                      }}
+                    />
+                    <input
+                      id="reporterName"
+                      type="text"
+                      className="input input-icon-left"
+                      placeholder="Alex Rivera"
+                      value={reporterName}
+                      onChange={(e) => setReporterName(e.target.value)}
+                      onBlur={() => markTouched("reporterName")}
+                      style={fieldErrors.reporterName ? { borderColor: "#E03E2D" } : {}}
+                    />
+                  </div>
+                  <FieldError msg={fieldErrors.reporterName} />
+                </div>
+
+                {/* Contact */}
+                <div>
+                  <Label htmlFor="reporterContact" required>Email or phone</Label>
+                  <div style={{ position: "relative" }}>
+                    <Mail
+                      style={{
+                        position: "absolute",
+                        left: 12,
+                        top: "50%",
+                        transform: "translateY(-50%)",
+                        width: 15,
+                        height: 15,
+                        color: "var(--muted)",
+                        pointerEvents: "none",
+                      }}
+                    />
+                    <input
+                      id="reporterContact"
+                      type="text"
+                      className="input input-icon-left"
+                      placeholder="alex@campus.edu or (555) 000-1234"
+                      value={reporterContact}
+                      onChange={(e) => setReporterContact(e.target.value)}
+                      onBlur={() => markTouched("reporterContact")}
+                      style={fieldErrors.reporterContact ? { borderColor: "#E03E2D" } : {}}
+                    />
+                  </div>
+                  <FieldError msg={fieldErrors.reporterContact} />
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Submit Button */}
-          <div className="pt-4 border-t border-slate-800">
+            {/* ── Submit ─────────────────────────────────────────── */}
             <button
               type="submit"
               disabled={isSubmitting}
-              className={`w-full py-3.5 px-6 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 shadow-xl transition-all duration-200 active:scale-[0.99] ${
-                isLost
-                  ? "bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 shadow-rose-600/25"
-                  : "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-emerald-600/25"
-              } ${isSubmitting ? "opacity-75 cursor-not-allowed" : ""}`}
+              className={`btn ${isLost ? "btn-lost" : "btn-found"}`}
+              style={{ width: "100%", fontSize: 15, padding: "13px 24px" }}
             >
               {isSubmitting ? (
                 <>
-                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  <span>Submitting & Computing Matches...</span>
+                  <Loader2 style={{ width: 16, height: 16, animation: "spin 1s linear infinite" }} />
+                  Submitting &amp; computing matches…
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4" />
-                  <span>Submit Report & Check Matches</span>
+                  {isLost ? (
+                    <span style={{ width: 9, height: 9, borderRadius: "50%", background: "rgba(255,255,255,0.7)", flexShrink: 0 }} />
+                  ) : (
+                    <Check style={{ width: 16, height: 16 }} />
+                  )}
+                  Submit Report &amp; See Matches
                 </>
               )}
             </button>
-          </div>
-        </form>
+          </form>
+        </div>
       </div>
+
+      <style>{`
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+      `}</style>
     </div>
+  );
+}
+
+export default function NewReportPage() {
+  return (
+    <Suspense>
+      <NewReportInner />
+    </Suspense>
   );
 }
